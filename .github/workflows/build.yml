@@ -8,15 +8,27 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           java-version: '17'
           distribution: 'temurin'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK components
+        run: |
+          yes | sdkmanager --licenses || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Create local.properties
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
 
       - name: Install Gradle 8.5
         run: |
@@ -29,20 +41,18 @@ jobs:
           keytool -genkeypair -v \
             -keystore keystore.jks \
             -alias marketwidget \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -storepass market123 \
-            -keypass market123 \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass market123 -keypass market123 \
             -dname "CN=MarketWidget, OU=App, O=Market, L=Moscow, ST=Moscow, C=RU"
 
       - name: Build Signed APK
         run: |
           gradle assembleRelease \
-            -Pandroid.injected.signing.store.file=$GITHUB_WORKSPACE/keystore.jks \
+            -Pandroid.injected.signing.store.file=${{ github.workspace }}/keystore.jks \
             -Pandroid.injected.signing.store.password=market123 \
             -Pandroid.injected.signing.key.alias=marketwidget \
-            -Pandroid.injected.signing.key.password=market123
+            -Pandroid.injected.signing.key.password=market123 \
+            --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
